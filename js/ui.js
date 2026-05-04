@@ -107,6 +107,43 @@ export function createUI(eventBus, dataService, rootEl) {
     //   row-click handler can read it via event delegation, and so
     //   showDetail() can find the selected tr to highlight.
 
+    const tr = document.createElement('tr')
+    const tdYear = document.createElement('td')
+    tdYear.textContent = row.year
+    tr.appendChild(tdYear)
+
+    const tdMonth = document.createElement('td')
+    tdMonth.textContent = row.month
+    tr.appendChild(tdMonth)
+
+    const tdCountry = document.createElement('td')
+    tdCountry.textContent = row.country
+    tr.appendChild(tdCountry)
+
+    const tdDistrict = document.createElement('td')
+    tdDistrict.textContent = row.district
+    tr.appendChild(tdDistrict)
+
+    const tdPurpose = document.createElement('td')
+    const spanPurpose = document.createElement('span')
+    spanPurpose.classList.add('purpose-badge')
+    spanPurpose.textContent = row.purpose
+    tdPurpose.appendChild(spanPurpose)
+    tr.appendChild(tdPurpose)
+
+    const tdArrivals = document.createElement('td')
+    tdArrivals.classList.add('num')
+    tdArrivals.textContent = formatNumber(row.arrivals)
+    tr.appendChild(tdArrivals)
+
+    const tdStay = document.createElement('td')
+    tdStay.classList.add('num')
+    tdStay.textContent = row.avgStayNights
+    tr.appendChild(tdStay)
+
+    tr.dataset.rowId = row.id
+
+    return tr
   }
 
   /**
@@ -121,6 +158,27 @@ export function createUI(eventBus, dataService, rootEl) {
     //         your search and filters.</td></tr> and append.
     //       * Return early.
     //   - Otherwise build all rows into a DocumentFragment, then append once.
+
+    els.tbody.replaceChildren()
+
+    if (visibleRows.length === 0) {
+       const tr = document.createElement('tr')
+       tr.classList.add('empty-row')
+
+       const td = document.createElement('td')
+       td.setAttribute('colspan', '7')
+       td.textContent = 'No results match your search and filters.'
+
+       tr.appendChild(td)
+       els.tbody.appendChild(tr)
+      return
+    }
+
+    const fragment = document.createDocumentFragment()
+    visibleRows.forEach(row => {
+      fragment.appendChild(buildRowElement(row))
+    })
+    els.tbody.appendChild(fragment)
 
   }
 
@@ -137,6 +195,18 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - Find the header whose data-sort-column === sortColumn.
     //   - Add 'is-sort-asc' or 'is-sort-desc' based on sortDirection.
 
+    els.sortHeaders.forEach(header => {
+      header.classList.remove('is-sort-asc', 'is-sort-desc')
+    })
+
+    if (!sortColumn) {
+      return
+    }
+
+    const activeHeader = Array.from(els.sortHeaders).find(header => header.dataset.sortColumn === sortColumn)
+    if (activeHeader) {
+      activeHeader.classList.add(sortDirection === 'asc' ? 'is-sort-asc' : 'is-sort-desc')
+    }
   }
 
   /**
@@ -152,6 +222,11 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - els.pagePrev.disabled  = page <= 1
     //   - els.pageNext.disabled  = page >= pageCount
     //   - els.pageLast.disabled  = page >= pageCount
+    els.pageInfo.textContent = `Page ${page} of ${pageCount}`
+    els.pageFirst.disabled = page <= 1
+    els.pagePrev.disabled  = page <= 1
+    els.pageNext.disabled  = page >= pageCount
+    els.pageLast.disabled  = page >= pageCount
 
   }
 
@@ -167,12 +242,20 @@ export function createUI(eventBus, dataService, rootEl) {
     //       * Else: `Showing ${visibleCount} of ${totalFiltered} rows (filtered from ${totalAll} total)`
     //   - Use formatNumber() for each count.
     //   - els.statusText.textContent = message
+    els.status.classList.remove('is-error')
+    let message
+    if (totalFiltered === totalAll) {
+      message = `Showing ${formatNumber(visibleCount)} of ${formatNumber(totalAll)} rows`
+    } else {
+      message = `Showing ${formatNumber(visibleCount)} of ${formatNumber(totalFiltered)} rows (filtered from ${formatNumber(totalAll)} total)`
+    }
+    els.statusText.textContent = message
 
   }
 
   function showStatus(message, opts = {}) {
-    els.statusText.textContent = message;
-    els.status.classList.toggle('is-error', Boolean(opts.error));
+    els.statusText.textContent = message
+    els.status.classList.toggle('is-error', Boolean(opts.error))
   }
 
   // ==========================================================================
@@ -200,6 +283,22 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - Set aria-hidden="false" on els.detail.
     //   - Find the <tr> in the tbody with matching data-row-id (see
     //     buildRowElement bonus TODO below) and add 'is-selected'.
+      els.detailYear.textContent = row.year
+      els.detailMonth.textContent = row.month
+      els.detailCountry.textContent = row.country
+      els.detailDistrict.textContent = row.district
+      els.detailPurpose.textContent = row.purpose
+      els.detailId.textContent = row.id
+      els.detailArrivals.textContent = formatNumber(row.arrivals)
+      els.detailStay.textContent = `${row.avgStayNights} nights`
+
+      els.detail.classList.add('is-visible')
+      els.detail.setAttribute('aria-hidden', 'false')
+
+      const selectedRow = els.tbody.querySelector(`tr[data-row-id="${row.id}"]`)
+      if (selectedRow) {
+        selectedRow.classList.add('is-selected')
+      }
 
   }
 
@@ -211,6 +310,13 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - Remove 'is-visible' class from els.detail.
     //   - Set aria-hidden="true" on els.detail.
     //   - Remove 'is-selected' from whichever tbody tr currently has it.
+    els.detail.classList.remove('is-visible')
+    els.detail.setAttribute('aria-hidden', 'true')
+
+    const selectedRow = els.tbody.querySelector('tr.is-selected')
+    if (selectedRow) {
+      selectedRow.classList.remove('is-selected')
+    }
 
   }
 
@@ -224,6 +330,7 @@ export function createUI(eventBus, dataService, rootEl) {
     //   Note on debouncing: for a 276-row dataset this is fine to fire
     //   on every keystroke. In production you'd debounce; keeping it
     //   simple here keeps the pattern the focus.
+    dataService.setSearch(domEvent.target.value)
 
   }
 
@@ -233,6 +340,18 @@ export function createUI(eventBus, dataService, rootEl) {
     //     'filter-district', 'filter-purpose', 'filter-year').
     //   - Map the role to the filter key ('district', 'purpose', 'year').
     //   - Call dataService.setFilter(key, domEvent.target.value).
+    const role = domEvent.target.dataset.role
+    let key;
+    if (role === 'filter-district') {
+      key = 'district';
+    } else if (role === 'filter-purpose') {
+      key = 'purpose';
+    } else if (role === 'filter-year') {
+      key = 'year';
+    }
+    if (key) {
+      dataService.setFilter(key, domEvent.target.value)
+    }
 
   }
 
@@ -241,6 +360,11 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - Find the closest <th> ancestor with data-sort-column.
     //   - Read the column name from its dataset.
     //   - Call dataService.setSort(column).
+    const th = domEvent.target.closest('th[data-sort-column]')
+    if (th) {
+      const column = th.dataset.sortColumn
+      dataService.setSort(column)
+    }
 
   }
 
@@ -252,6 +376,11 @@ export function createUI(eventBus, dataService, rootEl) {
     //       els.filterPurpose.value = '';
     //       els.filterYear.value = '';
     //   - Call dataService.resetView().
+    els.search.value = ''
+    els.filterDistrict.value = ''
+    els.filterPurpose.value = ''
+    els.filterYear.value = ''
+    dataService.resetView()
 
   }
 
@@ -280,7 +409,12 @@ export function createUI(eventBus, dataService, rootEl) {
     //   - If none, or if the tr has class 'empty-row', return.
     //   - Read data-row-id from its dataset and convert to Number.
     //   - Call dataService.selectRow(id).
-
+    const tr = domEvent.target.closest('tr')
+    if (!tr || tr.classList.contains('empty-row')) {
+      return
+    }
+    const id = Number(tr.dataset.rowId)
+    dataService.selectRow(id)
   }
 
   /**
@@ -333,6 +467,26 @@ export function createUI(eventBus, dataService, rootEl) {
     //   EXTRA CREDIT — also subscribe to:
     //   - 'row:selected'   → showDetail(row)
     //   - 'row:deselected' → hideDetail()
+    subscribe('data:loading', () =>  {
+      showStatus('Loading tourism data…')
+    });
+    
+
+    subscribe('data:loadFailed', ({message}) => {
+      showStatus(`Failed to load data: ${message}`, { error: true })
+    });
+
+    subscribe('view:changed', ({ visibleRows, totalFiltered, totalAll, page, pageCount, sortColumn, sortDirection }) => {
+      renderTable(visibleRows)
+      renderSortIndicators(sortColumn, sortDirection)
+      renderPagination(page, pageCount)
+      renderStatus(totalFiltered, totalAll, visibleRows.length)
+      currentPage = page
+      currentPageCount = pageCount
+    });
+
+    subscribe('row:selected', ({row}) => showDetail(row))
+    subscribe('row:deselected', () => hideDetail())
 
   }
 

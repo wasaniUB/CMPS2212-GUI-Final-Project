@@ -171,14 +171,14 @@ export function createDataService(eventBus, dataUrl) {
     //   - Check filters.year:     if non-empty, String(row.year) must equal it.
     //                             (Because the select emits strings.)
 
-    return rows.filter(row => {
-      if (filters.district && row.district !== filters.district) {
+    return rows.filter(r => {
+      if (filters.district && r.district !== filters.district) {
         return false
       }
-      if (filters.purpose && row.purpose !== filters.purpose) {
+      if (filters.purpose && r.purpose !== filters.purpose) {
         return false
       }
-      if (filters.year && String(row.year) !== filters.year) {
+      if (filters.year && String(r.year) !== filters.year) {
         return false
       }
       return true
@@ -216,18 +216,20 @@ export function createDataService(eventBus, dataUrl) {
     if (!sortColumn) {
       return rows
     }
+
     const sorted = rows.slice().sort((a, b) => {
-      let valA = a[sortColumn]
-      let valB = b[sortColumn]
+      let A = a[sortColumn]
+      let B = b[sortColumn]
       if (sortColumn === 'month') {
-        valA = MONTH_ORDER[valA]
-        valB = MONTH_ORDER[valB]
+        A = MONTH_ORDER[A]
+        B = MONTH_ORDER[B]
       }
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return valA - valB
+      if (typeof A === 'number' && typeof B === 'number') {
+        return A - B
       }
-      return String(valA).localeCompare(String(valB))
-    });
+      return String(A).localeCompare(String(B))
+    })
+
     if (sortDirection === 'desc') {
       sorted.reverse()
     }
@@ -302,9 +304,9 @@ export function createDataService(eventBus, dataUrl) {
       const pageCount = computePageCount(totalFiltered, state.view.pageSize)
       state.view.page = clampPage(state.view.page, pageCount)
       const sorted = applySort(filtered, state.view.sortColumn, state.view.sortDirection)
-      const paginated = applyPagination(sorted, state.view.page, state.view.pageSize)
+      const paginatedRows = applyPagination(sorted, state.view.page, state.view.pageSize)
       eventBus.emit('view:changed', {
-        visibleRows: paginated,
+        visibleRows: paginatedRows,
         totalAll: state.allRows.length,
         totalFiltered,
         page: state.view.page,
@@ -344,7 +346,12 @@ export function createDataService(eventBus, dataUrl) {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`)
       }
+      
       const data = await response.json()
+      if(!Array.isArray(data)) {
+        throw new Error('Data is not an array')
+      }
+
       state.allRows = data
       state.status = 'ready'
       eventBus.emit('data:loaded', { totalAll: state.allRows.length })
