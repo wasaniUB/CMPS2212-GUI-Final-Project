@@ -148,6 +148,11 @@ export function createDataService(eventBus, dataUrl) {
     //   - Otherwise return rows.filter(...) where the row's `country`
     //     (lowercased) includes the searchTerm (lowercased and trimmed).
 
+    const term = searchTerm.trim().toLowerCase()
+    if (term === '') {
+      return rows
+    }
+    return rows.filter(row => row.country.toLowerCase().includes(term))
   }
 
   /**
@@ -166,6 +171,18 @@ export function createDataService(eventBus, dataUrl) {
     //   - Check filters.year:     if non-empty, String(row.year) must equal it.
     //                             (Because the select emits strings.)
 
+    return rows.filter(row => {
+      if (filters.district && row.district !== filters.district) {
+        return false
+      }
+      if (filters.purpose && row.purpose !== filters.purpose) {
+        return false
+      }
+      if (filters.year && String(row.year) !== filters.year) {
+        return false
+      }
+      return true
+    })
   }
 
   /**
@@ -196,6 +213,26 @@ export function createDataService(eventBus, dataUrl) {
     //   - If sortDirection is 'desc', reverse the result.
     //   - Return the sorted clone.
 
+    if (!sortColumn) {
+      return rows
+    }
+    const sorted = rows.slice().sort((a, b) => {
+      let valA = a[sortColumn]
+      let valB = b[sortColumn]
+      if (sortColumn === 'month') {
+        valA = MONTH_ORDER[valA]
+        valB = MONTH_ORDER[valB]
+      }
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return valA - valB
+      }
+      return String(valA).localeCompare(String(valB))
+    });
+    if (sortDirection === 'desc') {
+      sorted.reverse()
+    }
+    return sorted
+
   }
 
   /**
@@ -206,6 +243,8 @@ export function createDataService(eventBus, dataUrl) {
     // TODO (4):
     //   - startIndex = (page - 1) * pageSize
     //   - return rows.slice(startIndex, startIndex + pageSize)
+      const startIndex = (page - 1) * pageSize
+      return rows.slice(startIndex, startIndex + pageSize)
 
   }
 
@@ -216,6 +255,7 @@ export function createDataService(eventBus, dataUrl) {
   function computePageCount(rowCount, pageSize) {
     // TODO (5):
     //   - Math.max(1, Math.ceil(rowCount / pageSize))
+    return Math.max(1, Math.ceil(rowCount / pageSize))
 
   }
 
@@ -226,7 +266,7 @@ export function createDataService(eventBus, dataUrl) {
   function clampPage(page, pageCount) {
     // TODO (6):
     //   - Math.min(pageCount, Math.max(1, page))
-
+    return Math.min(pageCount, Math.max(1, page))
   }
 
   // -------------------------------------------------------------------------
@@ -253,6 +293,26 @@ export function createDataService(eventBus, dataUrl) {
     //   - sorted     = applySort(filtered, state.view.sortColumn, state.view.sortDirection)
     //   - paginated  = applyPagination(sorted, state.view.page, state.view.pageSize)
     //   - Emit 'view:changed' with the full payload shape documented at the top.
+      if (state.status !== 'ready') {
+        return
+      }
+      const searched = applySearch(state.allRows, state.view.searchTerm)
+      const filtered = applyFilters(searched, state.view.filters)
+      const totalFiltered = filtered.length
+      const pageCount = computePageCount(totalFiltered, state.view.pageSize)
+      state.view.page = clampPage(state.view.page, pageCount)
+      const sorted = applySort(filtered, state.view.sortColumn, state.view.sortDirection)
+      const paginated = applyPagination(sorted, state.view.page, state.view.pageSize)
+      eventBus.emit('view:changed', {
+        visibleRows: paginated,
+        totalAll: state.allRows.length,
+        totalFiltered,
+        page: state.view.page,
+        pageCount,
+        pageSize: state.view.pageSize,
+        sortColumn: state.view.sortColumn,
+        sortDirection: state.view.sortDirection,
+      })
 
   }
 
@@ -277,6 +337,22 @@ export function createDataService(eventBus, dataUrl) {
     //   - On failure:
     //       * state.status = 'error'
     //       * emit 'data:loadFailed' with { message: err.message }
+    state.status = 'loading'
+    eventBus.emit('data:loading', null)
+    try {
+      const response = await fetch(dataUrl)
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+      const data = await response.json()
+      state.allRows = data
+      state.status = 'ready'
+      eventBus.emit('data:loaded', { totalAll: state.allRows.length })
+      recomputeAndEmit()
+    } catch (err) {
+      state.status = 'error'
+      eventBus.emit('data:loadFailed', { message: err.message })
+    }
 
   }
 
@@ -289,6 +365,9 @@ export function createDataService(eventBus, dataUrl) {
     //   - state.view.searchTerm = String(term) (defensive)
     //   - state.view.page = 1
     //   - recomputeAndEmit()
+    state.view.searchTerm = String(term)
+    state.view.page = 1
+    recomputeAndEmit()
 
   }
 
@@ -305,6 +384,12 @@ export function createDataService(eventBus, dataUrl) {
     //   - state.view.page = 1
     //   - recomputeAndEmit()
 
+    if (!['district', 'purpose', 'year'].includes(key)) {
+      throw new TypeError(`Invalid filter key: ${key}`)
+    }
+    state.view.filters[key] = String(value)
+    state.view.page = 1
+    recomputeAndEmit()
   }
 
   /**
@@ -322,6 +407,13 @@ export function createDataService(eventBus, dataUrl) {
     //       * state.view.sortColumn = column
     //       * state.view.sortDirection = 'asc'
     //   - recomputeAndEmit()
+    if (state.view.sortColumn === column) {
+      state.view.sortDirection = state.view.sortDirection === 'asc' ? 'desc' : 'asc'
+    } else {
+      state.view.sortColumn = column
+      state.view.sortDirection = 'asc'
+    }
+    recomputeAndEmit()
 
   }
 
@@ -332,6 +424,8 @@ export function createDataService(eventBus, dataUrl) {
     // TODO (12):
     //   - state.view.page = Number(page) || 1
     //   - recomputeAndEmit()
+    state.view.page = Number(page) || 1
+    recomputeAndEmit()
 
   }
 
@@ -343,6 +437,19 @@ export function createDataService(eventBus, dataUrl) {
     //   - Reset state.view to a fresh default object (same shape as in
     //     createInitialState, but do NOT reset allRows or status).
     //   - recomputeAndEmit()
+    state.view = {
+      searchTerm: '',
+      filters: {
+        district: '',
+        purpose: '',
+        year: '',
+      },
+      sortColumn: null,
+      sortDirection: 'asc',
+      page: 1,
+      pageSize: PAGE_SIZE,
+    }
+    recomputeAndEmit()
 
   }
 
@@ -368,6 +475,13 @@ export function createDataService(eventBus, dataUrl) {
     //   - If not found, return silently.
     //   - state.selectedRowId = id
     //   - Emit 'row:selected' with { row }.
+    const numericId = Number(id)
+    const row = state.allRows.find(row => row.id === numericId)
+    if (!row) {
+      return
+    }
+    state.selectedRowId = numericId
+    eventBus.emit('row:selected', { row })
 
   }
 
@@ -380,6 +494,11 @@ export function createDataService(eventBus, dataUrl) {
     //   - If state.selectedRowId is null, return (nothing to do).
     //   - state.selectedRowId = null
     //   - Emit 'row:deselected' with null payload.
+    if (state.selectedRowId === null) {
+      return
+    }
+    state.selectedRowId = null
+    eventBus.emit('row:deselected', null)
 
   }
 
