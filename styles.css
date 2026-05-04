@@ -9,27 +9,27 @@
 
 /* ---------- Design tokens ---------- */
 :root {
-  --bg:           #f5f1e8;
+  --bg:           #ffffff;
   --surface:      #ffffff;
-  --surface-alt:  #faf6ed;
-  --border:       #e0dacb;
-  --border-soft:  #ece6d5;
+  --surface-alt:  #f6f8f6;
+  --border:       #e2e8e2;
+  --border-soft:  #eef2ee;
 
-  --ink:          #1a2621;
-  --ink-soft:     #4a5a52;
-  --ink-mute:     #7e8b83;
+  --ink:          #102016;
+  --ink-soft:     #355043;
+  --ink-mute:     #6b7f73;
 
-  --forest:       #2d5a3d;
-  --forest-dark:  #1f4229;
-  --forest-light: #4a7a5a;
+  --forest:       #1b5e20;
+  --forest-dark:  #0f3d14;
+  --forest-light: #2e7d32;
 
-  --amber:        #c97a2e;
-  --amber-soft:   #f0d9b8;
+  --amber:        #c62828;
+  --amber-soft:   #fde8e8;
 
-  --row-hover:    #fbf7ee;
+  --row-hover:    #f3faf4;
 
-  --shadow-sm: 0 1px 2px rgba(26, 38, 33, 0.06);
-  --shadow-md: 0 4px 12px rgba(26, 38, 33, 0.08);
+  --shadow-sm: 0 1px 2px rgba(16, 32, 22, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 32, 22, 0.08);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -135,7 +135,7 @@ body {
 }
 
 .control select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234a5a52' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23355043' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   padding-right: 2rem;
@@ -178,9 +178,9 @@ body {
 }
 
 .status-bar.is-error {
-  background: #fdf0ec;
-  border-color: #e8b5a4;
-  color: #8c3a1e;
+  background: #fde8e8;
+  border-color: #f5b5b5;
+  color: #8a1f1f;
 }
 
 /* ---------- Table ---------- */
@@ -225,7 +225,6 @@ body {
   background: var(--amber-soft);
 }
 
-/* Sort indicator — UI toggles .is-sort-asc or .is-sort-desc on the header */
 .data-table th.is-sort-asc::after,
 .data-table th.is-sort-desc::after {
   content: '';
@@ -345,7 +344,7 @@ body {
 .row-detail {
   position: fixed;
   inset: 0;
-  background: rgba(26, 38, 33, 0.55);
+  background: rgba(16, 32, 22, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
